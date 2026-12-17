@@ -1,34 +1,73 @@
+#define NOMINMAX
+#include <glad/glad.h>        // must come before GLFW and CUDA-GL
+#include <GLFW/glfw3.h>
+#include <cuda_gl_interop.h>
 #include <cstdio>
+#include <cstdlib>
+#include <cmath>
 #include <vector>
-#include <cuda_runtime.h>
+#include "kernels.cuh"
 
-__global__ void integrate(float2* pos, float2* vel, int n, float dt) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n) return;              // the last block may have spare threads
-    vel[i].y -= 1.0f * dt;           // gravity
-    pos[i].x += vel[i].x * dt;
-    pos[i].y += vel[i].y * dt;
-}
+#define CHECK(call) do { cudaError_t e = (call); if (e != cudaSuccess) { \
+    printf("CUDA error line %d: %s\n", __LINE__, cudaGetErrorString(e)); \
+    exit(1); } } while (0)
 
 int main() {
-    const int n = 1000;
+    const int n = 10000;
     const size_t bytes = n * sizeof(float2);
-    std::vector<float2> pos(n, make_float2(0.0f, 0.0f));
-    std::vector<float2> vel(n, make_float2(0.5f, 0.0f));
 
-    float2 *dPos, *dVel;
-    cudaMalloc(&dPos, bytes);
-    cudaMalloc(&dVel, bytes);
-    cudaMemcpy(dPos, pos.data(), bytes, cudaMemcpyHostToDevice);
-    cudaMemcpy(dVel, vel.data(), bytes, cudaMemcpyHostToDevice);
+    if (!glfwInit()) return 1;
+    GLFWwindow* window = glfwCreateWindow(900, 900, "Particles", nullptr, nullptr);
+    if (!window) return 1;
+    glfwMakeContextCurrent(window);
+    glfwSwapInterval(1);
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) return 1;
 
-    for (int step = 0; step < 60; step++)
+    // start on an evenly spaced grid so nothing overlaps
+    std::vector<float2> pos(n), vel(n);
+    int side = (int)ceilf(sqrtf((float)n));
+    float gap = 1.8f / side;
+    for (int i = 0; i < n; i++) {
+        pos[i] = make_float2(-0.9f + (i % side) * gap, -0.9f + (i / side) * gap);
+        vel[i] = make_float2((rand() % 100 - 50) / 500.0f,
+                             (rand() % 100 - 50) / 500.0f);
+    }
+
+    GLuint vbo;
+    glGenBuffers(1, &vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, bytes, pos.data(), GL_DYNAMIC_DRAW);
+
+    cudaGraphicsResource* res;
+    CHECK(cudaGraphicsGLRegisterBuffer(&res, vbo, cudaGraphicsRegisterFlagsNone));
+
+    float2* dVel;
+    CHECK(cudaMalloc(&dVel, bytes));
+    CHECK(cudaMemcpy(dVel, vel.data(), bytes, cudaMemcpyHostToDevice));
+
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glVertexPointer(2, GL_FLOAT, 0, nullptr);
+    glPointSize(4.0f);
+
+    while (!glfwWindowShouldClose(window)) {
+        float2* dPos;
+        size_t size;
+        CHECK(cudaGraphicsMapResources(1, &res));
+        CHECK(cudaGraphicsResourceGetMappedPointer((void**)&dPos, &size, res));
+
         integrate<<<(n + 255) / 256, 256>>>(dPos, dVel, n, 1.0f / 60);
+        CHECK(cudaGetLastError());
 
-    cudaMemcpy(pos.data(), dPos, bytes, cudaMemcpyDeviceToHost);
-    printf("%s\n", cudaGetErrorString(cudaGetLastError()));
-    printf("x=%.3f y=%.3f\n", pos[0].x, pos[0].y);
+        CHECK(cudaGraphicsUnmapResources(1, &res));
 
-    cudaFree(dPos);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawArrays(GL_POINTS, 0, n);
+        glfwSwapBuffers(window);
+        glfwPollEvents();
+    }
+
+    cudaGraphicsUnregisterResource(res);
     cudaFree(dVel);
+    glDeleteBuffers(1, &vbo);
+    glfwTerminate();
 }

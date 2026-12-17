@@ -1,6 +1,6 @@
 # CUDA Particle Simulator (Windows)
 
-A 2D GPU particle simulator built step-by-step in CUDA C++ following [cuda-particle-simulator-guide.md](cuda-particle-simulator-guide.md).
+A 2D GPU particle simulator built step-by-step in CUDA C++ following [Guide.md](Guide.md).
 
 ## Installed Toolchain & Environment (Reproducible Setup)
 
@@ -38,23 +38,18 @@ Install in this exact order on a fresh Windows PC so CUDA integrates with Visual
 ### 4. Git
 - **Installed version:** `2.55.0.windows.1` (`winget install --exact --id Git.Git`)
 
----
-
-## Libraries Used in Later Steps (Not Yet Installed)
-
-Currently completed through **Step 1** (uses only the CUDA Runtime included in the CUDA Toolkit).
-
-Starting in **Step 2** (OpenGL rendering), the guide adds `vcpkg` and the following C/C++ libraries:
-- `glfw3` (window creation & input)
-- `glad` (OpenGL function loader)
-- `OpenGL` (`OpenGL::GL`, included with Windows / GPU driver)
-
-Install commands for Step 2:
-```powershell
-git clone https://github.com/microsoft/vcpkg C:\vcpkg
-C:\vcpkg\bootstrap-vcpkg.bat
-C:\vcpkg\vcpkg install glfw3 glad --triplet x64-windows
-```
+### 5. vcpkg & OpenGL Libraries (Step 2+)
+- **vcpkg:** installed at `C:\vcpkg` (`vcpkg` tool `2026-11-30`)
+- **Installed packages (`x64-windows`):**
+  - `glfw3` (`3.5.1`) — window creation & input
+  - `glad` (`0.1.36`, `core,loader`) — OpenGL function loader
+- **System library:** `OpenGL::GL` (provided by Windows / NVIDIA driver)
+- **Install commands (PowerShell):**
+  ```powershell
+  git clone https://github.com/microsoft/vcpkg C:\vcpkg
+  C:\vcpkg\bootstrap-vcpkg.bat
+  C:\vcpkg\vcpkg install glfw3 glad --triplet x64-windows
+  ```
 
 ---
 
@@ -67,17 +62,13 @@ nvcc --version
 cmake --version
 ```
 
-## Build & Run (Current: Step 1)
+## Build & Run (Current: Step 2)
 
 ```powershell
 cd particles
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
 cmake --build build --config Release
 .\build\Release\particles.exe
 ```
 
-Expected output for Step 1:
-```text
-no error
-x=0.500 y=-0.508
-```
+Expected behavior for Step 2: a 900×900 `"Particles"` window opens with 10,000 particles falling under gravity and bouncing off the edges.
