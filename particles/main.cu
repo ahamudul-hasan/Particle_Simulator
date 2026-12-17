@@ -44,6 +44,8 @@ int main() {
     float2* dVel;
     CHECK(cudaMalloc(&dVel, bytes));
     CHECK(cudaMemcpy(dVel, vel.data(), bytes, cudaMemcpyHostToDevice));
+    float2* dVelOut;
+    CHECK(cudaMalloc(&dVelOut, bytes));
 
     glEnableClientState(GL_VERTEX_ARRAY);
     glVertexPointer(2, GL_FLOAT, 0, nullptr);
@@ -55,7 +57,12 @@ int main() {
         CHECK(cudaGraphicsMapResources(1, &res));
         CHECK(cudaGraphicsResourceGetMappedPointer((void**)&dPos, &size, res));
 
-        integrate<<<(n + 255) / 256, 256>>>(dPos, dVel, n, 1.0f / 60);
+        float dt = 1.0f / 60 / SUBSTEPS;
+        for (int s = 0; s < SUBSTEPS; s++) {
+            collideAll<<<(n + 255) / 256, 256>>>(dPos, dVel, dVelOut, n, dt);
+            float2* tmp = dVel; dVel = dVelOut; dVelOut = tmp;   // swap
+            integrate<<<(n + 255) / 256, 256>>>(dPos, dVel, n, dt);
+        }
         CHECK(cudaGetLastError());
 
         CHECK(cudaGraphicsUnmapResources(1, &res));
@@ -68,6 +75,7 @@ int main() {
 
     cudaGraphicsUnregisterResource(res);
     cudaFree(dVel);
+    cudaFree(dVelOut);
     glDeleteBuffers(1, &vbo);
     glfwTerminate();
 }

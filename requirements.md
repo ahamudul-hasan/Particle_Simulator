@@ -62,7 +62,7 @@ nvcc --version
 cmake --version
 ```
 
-## Build & Run (Current: Step 2)
+## Build & Run (Current: Step 3)
 
 ```powershell
 cd particles
@@ -71,4 +71,4 @@ cmake --build build --config Release
 .\build\Release\particles.exe
 ```
 
-Expected behavior for Step 2: a 900×900 `"Particles"` window opens with 10,000 particles falling under gravity and bouncing off the edges.
+Expected behavior for Step 3: a 900×900 `"Particles"` window opens and particles collide and pile up at the bottom instead of passing through each other.
