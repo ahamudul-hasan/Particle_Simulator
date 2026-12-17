@@ -62,7 +62,7 @@ nvcc --version
 cmake --version
 ```
 
-## Build & Run (Current: Step 4)
+## Build & Run (Current: Step 5)
 
 ```powershell
 cd particles
@@ -71,4 +71,4 @@ cmake --build build --config Release
 .\build\Release\particles.exe
 ```
 
-Expected behavior for Step 4: a 900×900 `"Particles"` window opens and runs the same colliding particle pile-up using a uniform spatial grid, significantly faster than Step 3.
+Expected behavior for Step 5: a 900×900 `"Particles"` window opens and 4,000 boids flock into groups and move together using separation, alignment, and cohesion.

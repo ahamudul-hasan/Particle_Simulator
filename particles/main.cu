@@ -13,7 +13,7 @@
     exit(1); } } while (0)
 
 int main() {
-    const int n = 10000;
+    const int n = 4000;
     const size_t bytes = n * sizeof(float2);
 
     if (!glfwInit()) return 1;
@@ -29,8 +29,8 @@ int main() {
     float gap = 1.8f / side;
     for (int i = 0; i < n; i++) {
         pos[i] = make_float2(-0.9f + (i % side) * gap, -0.9f + (i / side) * gap);
-        vel[i] = make_float2((rand() % 100 - 50) / 500.0f,
-                             (rand() % 100 - 50) / 500.0f);
+        vel[i] = make_float2((rand() % 100 - 50) / 150.0f,
+                             (rand() % 100 - 50) / 150.0f);
     }
 
     GLuint vbo;
@@ -61,13 +61,11 @@ int main() {
         CHECK(cudaGraphicsMapResources(1, &res));
         CHECK(cudaGraphicsResourceGetMappedPointer((void**)&dPos, &size, res));
 
-        float dt = 1.0f / 60 / SUBSTEPS;
-        for (int s = 0; s < SUBSTEPS; s++) {
-            buildGrid(dPos, dVel, dCell, dStart, dEnd, n);
-            collideGrid<<<(n + 255) / 256, 256>>>(dPos, dVel, dVelOut, dStart, dEnd, n, dt);
-            float2* tmp = dVel; dVel = dVelOut; dVelOut = tmp;   // swap
-            integrate<<<(n + 255) / 256, 256>>>(dPos, dVel, n, dt);
-        }
+        float dt = 1.0f / 60;
+        buildGrid(dPos, dVel, dCell, dStart, dEnd, n);
+        boidsGrid<<<(n + 255) / 256, 256>>>(dPos, dVel, dVelOut, dStart, dEnd, n, dt);
+        float2* tmp = dVel; dVel = dVelOut; dVelOut = tmp;   // swap
+        integrateBoids<<<(n + 255) / 256, 256>>>(dPos, dVel, n, dt);
         CHECK(cudaGetLastError());
 
         CHECK(cudaGraphicsUnmapResources(1, &res));
