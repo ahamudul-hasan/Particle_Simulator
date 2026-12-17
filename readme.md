@@ -4,7 +4,7 @@
 
 A real-time **2D particle simulator** powered by an NVIDIA graphics card. Instead of making the computer's main processor move particles one by one, thousands of particles calculate their motion, avoid neighbors, and draw straight onto the screen **all at the same time** on the GPU—reaching over **1,780 frames per second** on an RTX 3060 Ti.
 
-> For the step-by-step learning roadmap, see the [Learning Guide](Guide.md). For installed tools and environment details, see [Requirements](requirements.md).
+> For installed tools and environment details, see [Requirements](requirements.md).
 
 ---
 

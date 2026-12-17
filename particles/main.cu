@@ -162,6 +162,14 @@ int main(int argc, char** argv) {
     cudaGraphicsResource* res;
     CHECK(cudaGraphicsGLRegisterBuffer(&res, vbo, cudaGraphicsRegisterFlagsNone));
 
+    GLuint vboColor;
+    glGenBuffers(1, &vboColor);
+    glBindBuffer(GL_ARRAY_BUFFER, vboColor);
+    glBufferData(GL_ARRAY_BUFFER, n * sizeof(float4), nullptr, GL_DYNAMIC_DRAW);
+
+    cudaGraphicsResource* resColor;
+    CHECK(cudaGraphicsGLRegisterBuffer(&resColor, vboColor, cudaGraphicsRegisterFlagsWriteDiscard));
+
     float2* dVel;
     CHECK(cudaMalloc(&dVel, bytes));
     CHECK(cudaMemcpy(dVel, vel.data(), bytes, cudaMemcpyHostToDevice));
@@ -177,8 +185,18 @@ int main(int argc, char** argv) {
     CHECK(cudaEventCreate(&gpuStop));
 
     glEnableClientState(GL_VERTEX_ARRAY);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glVertexPointer(2, GL_FLOAT, 0, nullptr);
-    glPointSize(4.0f);
+
+    glEnableClientState(GL_COLOR_ARRAY);
+    glBindBuffer(GL_ARRAY_BUFFER, vboColor);
+    glColorPointer(4, GL_FLOAT, 0, nullptr);
+
+    glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
+    glEnable(GL_POINT_SMOOTH);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glPointSize(4.5f);
 
     const float SIM_SPEED = 3.0f;   // matches Step 5 pace on a 180 Hz monitor
     double prevTime = glfwGetTime();
@@ -194,19 +212,22 @@ int main(int argc, char** argv) {
         dt *= SIM_SPEED;
 
         float2* dPos;
+        float4* dColor;
         size_t size;
-        CHECK(cudaGraphicsMapResources(1, &res));
+        cudaGraphicsResource* resources[2] = { res, resColor };
+        CHECK(cudaGraphicsMapResources(2, resources));
         CHECK(cudaGraphicsResourceGetMappedPointer((void**)&dPos, &size, res));
+        CHECK(cudaGraphicsResourceGetMappedPointer((void**)&dColor, &size, resColor));
 
         CHECK(cudaEventRecord(gpuStart));
         buildGrid(dPos, dVel, dCell, dStart, dEnd, n, blockSize);
-        boidsGrid<<<gridSize, blockSize>>>(dPos, dVel, dVelOut, dStart, dEnd, n, dt);
+        boidsGrid<<<gridSize, blockSize>>>(dPos, dVel, dVelOut, dStart, dEnd, n, dt, dColor);
         float2* tmp = dVel; dVel = dVelOut; dVelOut = tmp;   // swap
         integrateBoids<<<gridSize, blockSize>>>(dPos, dVel, n, dt);
         CHECK(cudaEventRecord(gpuStop));
         CHECK(cudaGetLastError());
 
-        CHECK(cudaGraphicsUnmapResources(1, &res));
+        CHECK(cudaGraphicsUnmapResources(2, resources));
 
         float gpuMs = 0.0f;
         CHECK(cudaEventSynchronize(gpuStop));
@@ -235,11 +256,13 @@ int main(int argc, char** argv) {
     cudaEventDestroy(gpuStart);
     cudaEventDestroy(gpuStop);
     cudaGraphicsUnregisterResource(res);
+    cudaGraphicsUnregisterResource(resColor);
     cudaFree(dVel);
     cudaFree(dVelOut);
     cudaFree(dCell);
     cudaFree(dStart);
     cudaFree(dEnd);
     glDeleteBuffers(1, &vbo);
+    glDeleteBuffers(1, &vboColor);
     glfwTerminate();
 }

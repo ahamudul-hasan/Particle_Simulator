@@ -158,8 +158,30 @@ void buildGrid(float2* pos, float2* vel, int* cell, int* start, int* end, int n,
     thrust::upper_bound(thrust::device, cell, cell + n, first, first + CELLS, end);
 }
 
+__device__ float4 boidColor(float speed, int count) {
+    float sNorm = fminf(fmaxf((speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED), 0.0f), 1.0f);
+    float dNorm = fminf((float)count / 24.0f, 1.0f);
+    float t = fminf(fmaxf(0.40f * sNorm + 0.60f * dNorm, 0.0f), 1.0f);
+
+    // Deep electric blue -> glowing cyan -> warm soft gold
+    float r, g, b;
+    if (t < 0.5f) {
+        float u = t * 2.0f;
+        r = 0.08f + (0.15f - 0.08f) * u;
+        g = 0.36f + (0.85f - 0.36f) * u;
+        b = 0.92f + (1.00f - 0.92f) * u;
+    } else {
+        float u = (t - 0.5f) * 2.0f;
+        r = 0.15f + (1.00f - 0.15f) * u;
+        g = 0.85f + (0.84f - 0.85f) * u;
+        b = 1.00f + (0.45f - 1.00f) * u;
+    }
+    return make_float4(r, g, b, 0.55f + 0.30f * t);
+}
+
 __global__ void boidsGrid(const float2* pos, const float2* vel, float2* velOut,
-                          const int* start, const int* end, int n, float dt) {
+                          const int* start, const int* end, int n, float dt,
+                          float4* colorOut = nullptr) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
 
@@ -223,6 +245,8 @@ __global__ void boidsGrid(const float2* pos, const float2* vel, float2* velOut,
     }
 
     velOut[i] = v;
+    if (colorOut != nullptr)
+        colorOut[i] = boidColor(sqrtf(v.x * v.x + v.y * v.y), count);
 }
 
 __global__ void integrateBoids(float2* pos, float2* vel, int n, float dt) {
