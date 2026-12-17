@@ -62,7 +62,7 @@ nvcc --version
 cmake --version
 ```
 
-## Build & Run (Current: Step 5)
+## Build & Run (Current: Step 6 — Optimized)
 
 ```powershell
 cd particles
@@ -71,4 +71,9 @@ cmake --build build --config Release
 .\build\Release\particles.exe
 ```
 
-Expected behavior for Step 5: a 900×900 `"Particles"` window opens and 4,000 boids flock into groups and move together using separation, alignment, and cohesion.
+Optional Step 6 benchmark mode (CUDA event timings for block sizes `64/128/256/512` and `collideAll` vs `collideAllTiled` vs `collideGrid`):
+```powershell
+.\build\Release\particles.exe --bench
+```
+
+Expected behavior for Step 6: vsync is disabled (`glfwSwapInterval(0)`), the window title displays live FPS and GPU step time (`ms`), and `blockSize = 64` is applied from the RTX 3060 Ti benchmark.

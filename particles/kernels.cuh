@@ -63,6 +63,40 @@ __global__ void collideAll(const float2* pos, const float2* vel,
     velOut[i] = make_float2(vel[i].x + acc.x * dt, vel[i].y + acc.y * dt);
 }
 
+// Step 6: tiled version of collideAll using shared memory and __syncthreads()
+__global__ void collideAllTiled(const float2* pos, const float2* vel,
+                                float2* velOut, int n, float dt) {
+    extern __shared__ float2 tile[];
+    float2* sPos = tile;
+    float2* sVel = tile + blockDim.x;
+
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    float2 pi = i < n ? pos[i] : make_float2(0.0f, 0.0f);
+    float2 vi = i < n ? vel[i] : make_float2(0.0f, 0.0f);
+    float2 acc = make_float2(0.0f, 0.0f);
+
+    for (int base = 0; base < n; base += blockDim.x) {
+        int j = base + threadIdx.x;
+        sPos[threadIdx.x] = j < n ? pos[j] : make_float2(0.0f, 0.0f);
+        sVel[threadIdx.x] = j < n ? vel[j] : make_float2(0.0f, 0.0f);
+        __syncthreads();
+
+        if (i < n) {
+            int count = min(blockDim.x, n - base);
+            for (int k = 0; k < count; k++) {
+                if (base + k == i) continue;
+                float2 a = contact(pi, vi, sPos[k], sVel[k]);
+                acc.x += a.x;
+                acc.y += a.y;
+            }
+        }
+        __syncthreads();
+    }
+
+    if (i < n)
+        velOut[i] = make_float2(vi.x + acc.x * dt, vi.y + acc.y * dt);
+}
+
 constexpr float VIEW_RANGE    = 0.05f;
 constexpr float PROTECT_RANGE = 0.015f;
 constexpr float MAX_SPEED     = 0.65f;
@@ -110,8 +144,9 @@ __global__ void collideGrid(const float2* pos, const float2* vel, float2* velOut
     velOut[i] = make_float2(v.x + acc.x * dt, v.y + acc.y * dt);
 }
 
-void buildGrid(float2* pos, float2* vel, int* cell, int* start, int* end, int n) {
-    hashParticles<<<(n + 255) / 256, 256>>>(pos, cell, n);
+void buildGrid(float2* pos, float2* vel, int* cell, int* start, int* end, int n,
+               int blockSize = 256) {
+    hashParticles<<<(n + blockSize - 1) / blockSize, blockSize>>>(pos, cell, n);
 
     // reorder positions and velocities together
     thrust::sort_by_key(thrust::device, cell, cell + n,
