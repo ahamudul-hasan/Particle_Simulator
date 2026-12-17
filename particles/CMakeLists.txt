@@ -8,3 +8,6 @@ find_package(OpenGL REQUIRED)
 
 add_executable(particles main.cu)
 target_link_libraries(particles PRIVATE glfw glad::glad OpenGL::GL)
+if(WIN32)
+    target_compile_options(particles PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/Zc:preprocessor>)
+endif()
